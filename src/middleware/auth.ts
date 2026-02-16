@@ -21,11 +21,6 @@ export const auth = (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET!) as any;
     
-    // Check if token is expired (jwt.verify already does this, but we add explicit message)
-    if (decoded.exp && decoded.exp * 1000 < Date.now()) {
-      return res.status(401).json({ message: "Token has expired. Please login again." });
-    }
-    
     req.user = decoded;
     next();
   } catch (error: any) {

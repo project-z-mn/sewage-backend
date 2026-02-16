@@ -34,6 +34,18 @@ router.get("/", auth, async (req: any, res) => {
 });
 
 /* ==============================
+   GET MY ORDERS (Alternative endpoint)
+============================== */
+router.get("/my-orders", auth, async (req: any, res) => {
+  const orders = await prisma.order.findMany({
+    where: { userId: req.user.id },
+    orderBy: { createdAt: "desc" },
+  });
+
+  res.json(orders);
+});
+
+/* ==============================
    CANCEL ORDER
 ============================== */
 router.put("/:id/cancel", auth, async (req: any, res) => {

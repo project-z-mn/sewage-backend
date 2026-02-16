@@ -6,22 +6,44 @@ export interface AuthRequest extends Request {
 }
 
 export const auth = (req: AuthRequest, res: Response, next: NextFunction) => {
-  const token = req.headers.authorization?.split(" ")[1];
+  const authHeader = req.headers.authorization;
 
-  if (!token) return res.status(401).json({ message: "Unauthorized" });
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ message: "No token provided. Authorization header must be 'Bearer <token>'" });
+  }
+
+  const token = authHeader.split(" ")[1];
+
+  if (!token) {
+    return res.status(401).json({ message: "Token not found in authorization header" });
+  }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET!);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as any;
+    
     req.user = decoded;
     next();
-  } catch {
-    return res.status(401).json({ message: "Invalid token" });
+  } catch (error: any) {
+    if (error.name === "TokenExpiredError") {
+      return res.status(401).json({ message: "Token has expired. Please login again." });
+    } else if (error.name === "JsonWebTokenError") {
+      return res.status(401).json({ message: "Invalid token. Please login again." });
+    } else if (error.name === "NotBeforeError") {
+      return res.status(401).json({ message: "Token not active yet." });
+    } else {
+      return res.status(401).json({ message: "Authentication failed. Please login again." });
+    }
   }
 };
 
 export const adminOnly = (req: AuthRequest, res: Response, next: NextFunction) => {
-  if (req.user.role !== "ADMIN")
-    return res.status(403).json({ message: "Forbidden" });
+  if (!req.user) {
+    return res.status(401).json({ message: "Authentication required" });
+  }
+  
+  if (req.user.role !== "ADMIN") {
+    return res.status(403).json({ message: "Access denied. Admin privileges required." });
+  }
 
   next();
 };
